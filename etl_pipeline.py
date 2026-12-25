@@ -1,4 +1,6 @@
 import os
+import sys
+
 import requests
 from datetime import datetime, timezone, timedelta
 from supabase import create_client, Client
@@ -6,9 +8,10 @@ from supabase import create_client, Client
 # ==========================================
 # 1. 🔑 CONFIGURATION
 # ==========================================
-SUPABASE_URL = os.environ.get("SUPABASE_URL", "https://xbzhxrbmvzfsgzyjfgfx.supabase.co")
-SUPABASE_KEY = os.environ.get("SUPABASE_KEY", "sb_publishable_i8bVKar9GNf0qZ4ebqYMNg_RWgqKjq2")
-FOOTBALL_DATA_API_KEY = os.environ.get("FOOTBALL_DATA_API_KEY", "11d8346e31644fb1ae18f39ae3851d53")
+# ห้ามใส่ key ในโค้ด — ตั้งเป็น GitHub Actions secrets หรือ environment variables
+SUPABASE_URL = os.environ["SUPABASE_URL"]
+SUPABASE_KEY = os.environ["SUPABASE_KEY"]
+FOOTBALL_DATA_API_KEY = os.environ["FOOTBALL_DATA_API_KEY"]
 
 supabase: Client = create_client(SUPABASE_URL, SUPABASE_KEY)
 headers = {"X-Auth-Token": FOOTBALL_DATA_API_KEY}
@@ -35,9 +38,8 @@ LEAGUE_MODEL_STATS = {
 def fetch_football_data_pipeline():
     tz_th = timezone(timedelta(hours=7))
     
-    # 💡 จุดทดสอบ: หากต้องการเทสย้อนหลังให้เปิดใช้วันที่ฟิกซ์, หากรันจริงให้ใช้วันปัจจุบัน
-    today_str = "2026-05-10" 
-    # today_str = datetime.now(tz_th).strftime("%Y-%m-%d")
+    # ทดสอบย้อนหลัง: ตั้ง MATCH_DATE=YYYY-MM-DD, ไม่ตั้ง = วันนี้ตามเวลาไทย
+    today_str = os.environ.get("MATCH_DATE") or datetime.now(tz_th).strftime("%Y-%m-%d")
     
     print(f"=========================================")
     print(f"📡 FAST SNIPER PIPELINE RUNNING: {today_str}")
@@ -52,8 +54,7 @@ def fetch_football_data_pipeline():
     try:
         response = requests.get(url, headers=headers, params=querystring, timeout=8)
         if response.status_code != 200:
-            print(f"❌ API พังหรือโควต้าเต็ม (Status Code: {response.status_code})")
-            return []
+            sys.exit(f"❌ API พังหรือโควต้าเต็ม (Status Code: {response.status_code})")
             
         data = response.json()
         matches = data.get('matches', [])
@@ -99,8 +100,7 @@ def fetch_football_data_pipeline():
             
         return records_to_load
     except Exception as e:
-        print(f"❌ เน็ตเวิร์กขัดข้องชั่วคราว: {e}")
-        return []
+        sys.exit(f"❌ ดึงข้อมูลไม่สำเร็จ: {e}")
 
 # ==========================================
 # 3. 💾 LOAD
@@ -112,7 +112,7 @@ def load_to_database(matches):
         supabase.table("daily_matches").insert(matches).execute()
         print("✅ [SUCCESS] อัปเดตฐานข้อมูลด้วยระบบ Fast Pipeline สำเร็จ!")
     except Exception as e:
-        print(f"❌ โหลดลง Supabase ผิดพลาด: {e}")
+        sys.exit(f"❌ โหลดลง Supabase ผิดพลาด: {e}")
 
 if __name__ == "__main__":
     records = fetch_football_data_pipeline()
