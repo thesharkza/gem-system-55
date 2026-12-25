@@ -6,6 +6,7 @@ from .. import db
 from ..config import (
     EXCLUDED_SIDES, EXTREME_DIVERGENCE_THRESHOLD, MODERATE_DIVERGENCE_THRESHOLD, SIDES, TIER_COLORS,
 )
+from ..paper import is_paper
 from ..settlement import (
     CLEARED_RESULT, bet_result, has_goals, is_settled, result_updates, settle_record,
     side_odds, tally,
@@ -236,11 +237,13 @@ def _recommendation(p, side, settled):
     if side:
         line = (f"(line {nz(p.get('ah_line')):+.2f})" if side.startswith('AH')
                 else f"(line {nz(p.get('ou_line')):.2f})")
+        stake = ("ไม่ลงเงินจริง" if is_paper(p)
+                 else f"เงินเดิมพัน: <b>฿{nz(p.get('recommended_bet_size')):,.0f}</b>")
         rec_html = (
             '<div style="font-family:\'Exo 2\';font-weight:700;font-size:0.95rem;color:#00ff88;">'
-            f'💰 แนะนำลง: {side} {line}</div>'
+            f'{"📓 จดผล" if is_paper(p) else "💰 แนะนำลง"}: {side} {line}</div>'
             '<div style="font-size:0.8rem;color:#c8e6d4;margin-top:3px;">'
-            f'เงินเดิมพัน: <b>฿{nz(p.get("recommended_bet_size")):,.0f}</b> @ odds {side_odds(p, side):.2f}</div>'
+            f'{stake} @ odds {side_odds(p, side):.2f}</div>'
         )
     else:
         rec_html = (
@@ -253,7 +256,7 @@ def _recommendation(p, side, settled):
         pnl, outcome = bet_result(p, side)
         if outcome:
             _, outcome_txt, oc_color = OUTCOME_STYLE[outcome]
-            pnl_txt = f"฿{pnl:+,.0f}"
+            pnl_txt = "จดผล" if is_paper(p) else f"฿{pnl:+,.0f}"
         else:
             outcome_txt, oc_color, pnl_txt = "— (ไม่ได้ลงบิล)", MUTED, "-"
         result_html = (
@@ -339,7 +342,7 @@ def _verdict(p, side):
             'border:1px solid #00ff8855;border-left:4px solid #00ff88;border-radius:8px;'
             'padding:12px 16px;margin-bottom:8px;">'
             '<div style="font-family:\'Exo 2\';font-weight:800;font-size:1.05rem;color:#00ff88;">'
-            f'✅ ลงฝั่งนี้: {SIDE_THAI[best["side"]]}</div>'
+            f'{"📓 ฝั่งที่ระบบเลือก (จดผล)" if is_paper(p) else "✅ ลงฝั่งนี้"}: {SIDE_THAI[best["side"]]}</div>'
             '<div style="font-family:\'Share Tech Mono\';font-size:0.8rem;color:#c8e6d4;margin-top:4px;">'
             f'Win Rate {best["wr"]:.0f}% · ผ่าน {best["gates"]}/4 gates · @ {best["odds"]:.2f}'
             f'{note}</div></div>'

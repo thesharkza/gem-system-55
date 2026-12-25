@@ -1,5 +1,7 @@
 """Gate 1-4 (บังคับผ่าน) + ขนาดเงินเดิมพัน"""
-from .config import GATE1_MAX_OVERROUND, GATE2_MIN_WINRATE, GATE4_MAX_DIVERGENCE, ODDS_MAX, ODDS_MIN
+from .config import (
+    GATE1_MAX_OVERROUND, GATE2_MIN_WINRATE, GATE4_MAX_DIVERGENCE, ODDS_MAX, ODDS_MIN, PAPER_PHASE,
+)
 
 
 def check_gate1_market_quality(ah_overround, ou_overround):
@@ -70,9 +72,12 @@ def get_bet_tier(win_rate):
 def calc_bet_size(bankroll, win_rate, phase=1):
     """
     คำนวณขนาดเงินเดิมพัน
+    Phase 0: จดผลอย่างเดียว ไม่ลงเงิน
     Phase 1: Fixed 2% เสมอ (calibration — ไม้ที่ 1-50)
     Phase 2: Dynamic ตาม tier (หลัง 50 ไม้ ถ้า WR≥53%)
     """
+    if phase == PAPER_PHASE:
+        return 0.0, "จดผล", 0.0
     if phase == 1:
         return bankroll * 0.02, "Fixed", 0.02
     else:

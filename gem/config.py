@@ -11,6 +11,9 @@ SIDES = ('AH Home', 'AH Away', 'OU Over', 'OU Under')
 # และบิล AH Away ที่ Gate แนะนำชนะแค่ ~40%
 EXCLUDED_SIDES = ('AH Away',)
 
+# ค่า bet_phase ของคู่ที่จดผลอย่างเดียว ไม่ลงเงินจริง (1, 2 = Phase ที่ลงเงิน)
+PAPER_PHASE = 0
+
 # ── Gate 1-4 (บังคับ) ──
 GATE1_MAX_OVERROUND = 106.0  # ค่าน้ำเฉลี่ย AH/OU สูงสุด (%)
 GATE2_MIN_WINRATE = 0.55

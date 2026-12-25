@@ -1,12 +1,12 @@
 """GEM 5.0 — Stat-vs-Market Edition
 
-จุดเริ่มของแอพ Streamlit: ประกอบ sidebar + 5 tab เข้าด้วยกัน
+จุดเริ่มของแอพ Streamlit: ประกอบ sidebar + 6 tab เข้าด้วยกัน
 ตรรกะการคำนวณอยู่ใน gem/ ส่วนหน้าจอแต่ละ tab อยู่ใน gem/ui/
 """
 import streamlit as st
 
 from gem import db
-from gem.ui import backtest, dashboard, log, prematch, scan, sidebar, theme
+from gem.ui import backtest, dashboard, log, paper, prematch, scan, sidebar, theme
 from gem.ui.components import html
 
 st.set_page_config(
@@ -27,8 +27,8 @@ html(
     'Win Rate First · 5-Gate Filter · Every Prediction Logged for Backtest</div>'
 )
 
-tab_pre, tab_scan, tab_log, tab_backtest, tab_dash = st.tabs(
-    ["📋 PRE-MATCH", "🎯 COMBO SCAN", "📝 PREDICTIONS LOG", "🧪 BACKTEST LAB", "📊 DASHBOARD"]
+tab_pre, tab_scan, tab_log, tab_paper, tab_backtest, tab_dash = st.tabs(
+    ["📋 PRE-MATCH", "🎯 COMBO SCAN", "📝 PREDICTIONS LOG", "📓 จดผล", "🧪 BACKTEST LAB", "📊 DASHBOARD"]
 )
 
 with tab_pre:
@@ -40,6 +40,8 @@ with tab_scan:
     scan.render(records)
 with tab_log:
     log.render(records)
+with tab_paper:
+    paper.render(records)
 with tab_backtest:
     backtest.render(records)
 with tab_dash:

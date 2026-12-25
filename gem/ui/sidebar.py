@@ -5,7 +5,7 @@ import streamlit as st
 
 from ..config import (
     GATE2_MIN_WINRATE, GATE4_MAX_DIVERGENCE, GATE5_MODE_FLIP, GATE5_MODE_REDUCE,
-    GATE5_MODE_SKIP, ODDS_MAX, ODDS_MIN,
+    GATE5_MODE_SKIP, ODDS_MAX, ODDS_MIN, PAPER_PHASE,
 )
 from .components import divider, html, label
 
@@ -29,6 +29,12 @@ def render() -> Settings:
     )
     divider()
 
+    paper = st.toggle("📓 โหมดจดผล (ไม่ลงเงินจริง)", value=True, key='paper_mode',
+                      help="คู่ที่บันทึกจะมีเงินเดิมพัน 0 ฿ และไม่รวมในผลเดิมพันจริงของ DASHBOARD")
+    if paper:
+        st.caption("บันทึกทุกคู่ตามปกติ แล้วดูผลที่ tab 📓 จดผล")
+    divider()
+
     label('◈ BANKROLL MANAGEMENT')
     bankroll = st.number_input("Bankroll (฿)", min_value=1000.0, step=1000.0,
                                 key='bankroll', format="%.0f")
@@ -38,8 +44,11 @@ def render() -> Settings:
         format_func=lambda x: "Phase 1 — Fixed 2% (Calibration)" if x == 1
                                else "Phase 2 — Dynamic 2/3/5%",
         key='bet_phase',
+        disabled=paper,
     )
-    if bet_phase == 1:
+    if paper:
+        st.caption("💰 โหมดจดผล: ไม่ลงเงิน")
+    elif bet_phase == 1:
         st.caption(f"💰 ทุกบิลลง **{bankroll*0.02:,.0f} ฿** (2%)")
     else:
         st.caption(f"💰 Weak 2%={bankroll*0.02:,.0f}฿ · Medium 3%={bankroll*0.03:,.0f}฿ · "
@@ -84,4 +93,4 @@ def render() -> Settings:
         "(women's/cup) อาจมี Stat edge ใน Total Goals. Gate 5 ไม่บล็อกบิล "
         "แต่ทุก prediction ถูกบันทึกเพื่อ backtest ในอนาคต"
     )
-    return Settings(bankroll, bet_phase, gate5_mode, auto_fit_lambda)
+    return Settings(bankroll, PAPER_PHASE if paper else bet_phase, gate5_mode, auto_fit_lambda)

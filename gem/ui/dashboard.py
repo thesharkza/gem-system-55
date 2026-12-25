@@ -6,6 +6,7 @@ import streamlit as st
 
 from .. import db
 from ..config import TIER_COLORS
+from ..paper import is_paper
 from ..settlement import bet_result, has_goals, is_settled, tally
 from ..signals import bet_side, stat_side
 from ..utils import format_thai_time, is_missing, nz
@@ -14,12 +15,12 @@ from .components import divider, html, label, text
 
 def render(records):
     label('◈ BETTING PERFORMANCE')
-    st.caption("ⓘ เฉพาะคู่ที่ PRE-MATCH แนะนำให้ลง (ผ่าน Gate 1-5) และ settle แล้ว")
+    st.caption("ⓘ เฉพาะคู่ที่ PRE-MATCH แนะนำให้ลง (ผ่าน Gate 1-5) และ settle แล้ว — ไม่รวมคู่ที่จดผล (ดูที่ tab 📓 จดผล)")
     _sync_pnl(records)
 
     # [(record, pnl)] ใหม่ → เก่า
     bets = [(p, bet_result(p)[0]) for p in records
-            if is_settled(p) and has_goals(p) and bet_side(p)]
+            if is_settled(p) and has_goals(p) and bet_side(p) and not is_paper(p)]
     if not bets:
         st.info("ยังไม่มีบิลที่ผ่าน Gate ครบและ settle แล้ว — เริ่มที่ PRE-MATCH tab")
     else:

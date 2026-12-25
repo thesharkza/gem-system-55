@@ -178,6 +178,7 @@ def test_equity_curve_runs_oldest_to_newest(app, db):
 
 def test_save_overwrite_settle_unsettle_delete(app, db):
     ok(app.run())
+    app.toggle(key='paper_mode').set_value(False)
     values = dict(home_team_val="A", away_team_val="B", h1x2_val=2.28, d1x2_val=3.8, a1x2_val=2.87,
                   hdp_h_w_val=.87, hdp_a_w_val=.96, _ou_line_str="2.25", ou_over_w_val=.9, ou_under_w_val=.9,
                   stats_home_w=3, stats_home_d=1, stats_home_l=1, stats_home_gf=9, stats_home_ga=4,
@@ -209,6 +210,48 @@ def test_save_overwrite_settle_unsettle_delete(app, db):
     click('del_1')
     click('del_1_yes')
     assert db.rows == []
+
+
+def test_paper_mode_records_without_money(app, db):
+    seed(db, 1)  # บิลจริงเดิม
+    ok(app.run())
+    values = dict(home_team_val="A", away_team_val="B", h1x2_val=2.28, d1x2_val=3.8, a1x2_val=2.87,
+                  hdp_h_w_val=.87, hdp_a_w_val=.96, _ou_line_str="2.25", ou_over_w_val=.9, ou_under_w_val=.9,
+                  stats_home_w=3, stats_home_d=1, stats_home_l=1, stats_home_gf=9, stats_home_ga=4,
+                  stats_away_w=2, stats_away_l=3, stats_away_gf=4, stats_away_ga=8)
+    for key, value in values.items():
+        app.session_state[key] = value
+    ok(app.run())
+
+    def page():
+        return ' '.join(m.value for m in app.markdown)
+
+    def click(match):
+        next(b for b in app.button if match in (b.key or '') + b.label).click()
+        ok(app.run())
+
+    assert 'ไม่ลงเงินจริง' in page() and '💰 แนะนำลง' not in page()
+    click('บันทึก Prediction')
+    row = db.rows[1]
+    assert (row['bet_phase'], row['recommended_bet_size'], row['recommended_side']) == (0, 0, 'AH Home')
+
+    app.number_input(key='hg_2').set_value(2)
+    click('settle_2')
+    assert row['bet_outcome'] == 'win' and row['pnl'] == 0
+    assert 'จาก 1 บิล' in page()  # DASHBOARD ไม่นับคู่ที่จดผล
+
+    click('cl_save_2')  # ยังไม่กรอกราคา → ไม่บันทึก
+    assert app.warning and not row.get('notes')
+    app.number_input(key='cl_home_2').set_value(.80)
+    app.number_input(key='cl_away_2').set_value(1.04)
+    click('cl_save_2')
+    assert '"home": 1.8' in row['notes']
+    metrics = {m.label: m.value for m in app.metric}
+    assert metrics['ROI (ลงเท่ากันทุกบิล)'] == '+87.0%'
+    assert metrics['เทียบราคาปิด (CLV)'] == '-0.5%'  # 1.87 เทียบราคายุติธรรม 1.88 (เส้น 0 มีคืนทุน)
+    updates = db.calls.count('update')
+    ok(app.run())
+    assert db.calls.count('update') == updates
 
 
 def test_away_only_match_shows_skip(app):

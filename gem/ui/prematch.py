@@ -4,8 +4,9 @@ import streamlit as st
 
 from .. import db
 from ..analysis import MatchInput, TeamForm, analyze, decide, to_record
-from ..config import TIER_COLORS
+from ..config import PAPER_PHASE, TIER_COLORS
 from ..odds import parse_line, parse_match_text
+from ..paper import RULE_LABEL, matches_rule
 from .components import BLUE, GREEN, MUTED, ORANGE, RED, YELLOW, divider, html, label
 
 SIGNAL_COLORS = {'warning': RED, 'info': YELLOW, 'success': GREEN,
@@ -60,7 +61,7 @@ def render(settings):
     _show_probabilities(analysis)
     _show_scanner(analysis)
     divider()
-    _show_decision(analysis, decision)
+    _show_decision(analysis, decision, paper=settings.phase == PAPER_PHASE)
     divider()
     _save_button(analysis, decision, settings)
 
@@ -253,7 +254,7 @@ def _show_scanner(a):
     } for s in a.sides]), width='stretch', hide_index=True)
 
 
-def _show_decision(a, d):
+def _show_decision(a, d, paper=False):
     if d.status == 'no_signal':
         _show_no_signal(a)
     elif d.status == 'excluded_side':
@@ -289,11 +290,14 @@ def _show_decision(a, d):
             '</div>'
         )
     else:
-        _show_signal(d)
+        _show_signal(d, paper)
 
 
-def _show_signal(d):
+def _show_signal(d, paper):
     best = d.best
+    stake = "📓 โหมดจดผล — ไม่ลงเงินจริง" if paper else (
+        f'💰 แนะนำลง: {d.bet_size:,.0f} ฿ ({d.tier_label}, {d.tier_pct*100:.0f}%'
+        f'{f" × Gate5 {d.multiplier}" if d.multiplier != 1.0 else ""})')
     if d.override_score is not None:
         html(
             '<div style="background:linear-gradient(135deg,#0a2a18,#0d1e2e);'
@@ -317,8 +321,7 @@ def _show_signal(d):
         f'Odds: <strong>{best.odds:.2f}</strong> · '
         f'Gates: <strong>{best.gates["gates_passed"]}/4</strong></div>'
         '<div style="font-family:\'Share Tech Mono\';font-size:1.3rem;color:#00ff88;margin-top:10px;">'
-        f'💰 แนะนำลง: {d.bet_size:,.0f} ฿ ({d.tier_label}, {d.tier_pct*100:.0f}%'
-        f'{f" × Gate5 {d.multiplier}" if d.multiplier != 1.0 else ""})</div>'
+        f'{stake}</div>'
         f'<div style="font-family:\'Rajdhani\';font-size:0.78rem;color:{d.confidence_color};margin-top:6px;">'
         f'{d.confidence_label}</div>'
         '</div>'
@@ -343,12 +346,17 @@ def _show_no_signal(a):
 
 
 def _save_button(a, d, settings):
+    record = to_record(a, d, settings.bankroll, settings.phase)
+    if settings.phase == PAPER_PHASE:
+        if matches_rule(record):
+            st.success(f"📓 คู่นี้เข้ากฎจดผล ({RULE_LABEL}) — บันทึกไว้ แล้วกลับมาใส่ราคาปิดที่ tab 📓 จดผล")
+        else:
+            st.caption("📓 คู่นี้ไม่เข้ากฎจดผล — บันทึกไว้ได้เพื่อเก็บข้อมูล แต่ไม่นับเป็นบิล")
     if not st.button("💾 บันทึก Prediction นี้ (สำหรับ Backtest)", width='stretch'):
         return
     # ไม่ใส่ชื่อทีม = ชื่อคู่ซ้ำกันหมด ("Home vs Away") จึงห้ามเซฟทับ
     named = bool(a.match.home_team and a.match.away_team)
-    new_id, was_updated = db.save_prediction(
-        to_record(a, d, settings.bankroll, settings.phase), overwrite_pending=named)
+    new_id, was_updated = db.save_prediction(record, overwrite_pending=named)
     if new_id is None:
         return
     if was_updated:
