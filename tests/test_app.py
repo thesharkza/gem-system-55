@@ -211,6 +211,18 @@ def test_save_overwrite_settle_unsettle_delete(app, db):
     assert db.rows == []
 
 
+def test_away_only_match_shows_skip(app):
+    ok(app.run())
+    values = dict(h1x2_val=2.8, d1x2_val=3.66, a1x2_val=2.38, hdp_h_w_val=.77, hdp_a_w_val=1.08,
+                  _ou_line_str="2.25", ou_over_w_val=.8, ou_under_w_val=1.0,
+                  stats_home_w=1, stats_home_d=1, stats_home_l=3, stats_away_w=3, stats_away_d=1, stats_away_l=1)
+    for key, value in values.items():
+        app.session_state[key] = value
+    ok(app.run())
+    page = ' '.join(m.value for m in app.markdown)
+    assert 'เหลือแต่ AH Away' in page and 'SIGNAL VALID' not in page
+
+
 def test_unnamed_matches_do_not_overwrite_each_other(db, monkeypatch):
     from gem.db import save_prediction
     monkeypatch.setattr(st, "secrets", {"SUPABASE_URL": "x", "SUPABASE_KEY": "x"})

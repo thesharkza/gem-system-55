@@ -126,6 +126,27 @@ def test_ah_home_confidence_overrides_gate5():
     assert (d.status, d.best.name, d.override_score, d.bet_size) == ('signal', 'AH Home', 5, 600)
 
 
+def test_away_is_never_recommended():
+    away_only = make_match((1, 1, 3, 4, 8), (3, 1, 1, 8, 4), h1x2=2.8, d1x2=3.66, a1x2=2.38,
+                           ah_home_odds=.77, ah_away_odds=1.08, ou_over_odds=.8, ou_under_odds=1.0)
+    a = analyze(away_only)
+    assert [s.name for s in a.valid_sides] == ['AH Away']
+    for mode in ('skip', 'reduce', 'flip'):
+        d = decide(a, 30000, mode=mode)
+        rec = to_record(a, d, 30000, 1)
+        assert d.status == 'excluded_side'
+        assert rec['recommended_side'] is None and rec['recommended_bet_size'] == 0
+
+
+def test_other_side_is_used_instead_of_away():
+    # AH Away มี win rate สูงสุด แต่ต้องเลือก O/U ที่ผ่าน Gate แทน
+    m = make_match((2, 2, 1, 6, 5), (2, 1, 2, 5, 5), h1x2=2.5, d1x2=3.33, a1x2=2.85, ah_line=.5,
+                   ah_home_odds=.94, ah_away_odds=.89, ou_line=2, ou_over_odds=.8, ou_under_odds=1.04)
+    a = analyze(m)
+    assert max(a.valid_sides, key=lambda s: s.win_rate).name == 'AH Away'
+    assert decide(a, 30000).best.name == 'OU Over'
+
+
 def test_no_signal_record():
     m = make_match((3, 1, 1, 8, 4), (1, 1, 3, 4, 8), ah_line=.5, h1x2=1.95, d1x2=3.4, a1x2=3.9)
     a = analyze(m)

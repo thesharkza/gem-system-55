@@ -256,6 +256,16 @@ def _show_scanner(a):
 def _show_decision(a, d):
     if d.status == 'no_signal':
         _show_no_signal(a)
+    elif d.status == 'excluded_side':
+        html(
+            '<div class="signal-invalid">'
+            '<div style="font-family:\'Exo 2\';font-weight:800;font-size:1.1rem;color:#ff8c00;">'
+            f'🛡️ ข้ามคู่นี้ — เหลือแต่ {d.candidate.name}</div>'
+            '<div style="font-family:\'Rajdhani\';font-size:0.88rem;color:#c8e6d4;margin-top:8px;">'
+            'ฝั่งเดียวที่ผ่าน Gate คือทีมเยือน แต่ข้อมูล 236 เคสชี้ว่าทีมเยือน niche '
+            'เสียเปรียบเชิงโครงสร้าง (WR ~45%) — ระบบจึงไม่แนะนำให้ลง</div>'
+            '</div>'
+        )
     elif d.status == 'gate5_skip':
         html(
             '<div class="signal-invalid">'

@@ -3,7 +3,7 @@ import json
 from dataclasses import dataclass, field
 
 from .config import (
-    AH_HOME_OVERRIDE_SCORE, EXTREME_DIVERGENCE_THRESHOLD, GATE5_MODE_FLIP,
+    AH_HOME_OVERRIDE_SCORE, EXCLUDED_SIDES, EXTREME_DIVERGENCE_THRESHOLD, GATE5_MODE_FLIP,
     GATE5_MODE_REDUCE, GATE5_MODE_SKIP, MODERATE_DIVERGENCE_THRESHOLD, SIDES,
 )
 from .engine import (
@@ -97,12 +97,17 @@ class Analysis:
     def valid_sides(self):
         return [s for s in self.sides if s.gates['all_pass']]
 
+    @property
+    def playable_sides(self):
+        """ฝั่งที่ผ่าน Gate 1-4 และไม่อยู่ใน EXCLUDED_SIDES"""
+        return [s for s in self.valid_sides if s.name not in EXCLUDED_SIDES]
+
 
 @dataclass(frozen=True)
 class Decision:
     """ผลตัดสินใจสุดท้าย
 
-    status: 'signal' | 'no_signal' | 'gate5_skip' | 'gate5_flip_skip'
+    status: 'signal' | 'no_signal' | 'excluded_side' | 'gate5_skip' | 'gate5_flip_skip'
     """
     status: str
     best: SideScan | None = None        # ฝั่งที่ลง (เฉพาะ status='signal')
@@ -167,7 +172,9 @@ def decide(a: Analysis, bankroll, phase=1, mode=GATE5_MODE_SKIP) -> Decision:
     """เลือกฝั่งที่จะลง + ขนาดเงิน โดยใช้ Gate 1-4 แล้วตามด้วยโหมด Gate 5"""
     if not a.valid_sides:
         return Decision('no_signal')
-    best = candidate = max(a.valid_sides, key=lambda s: s.win_rate)
+    if not a.playable_sides:
+        return Decision('excluded_side', candidate=a.valid_sides[0])
+    best = candidate = max(a.playable_sides, key=lambda s: s.win_rate)
 
     div = a.gate5['divergence_wl']
     in_moderate = MODERATE_DIVERGENCE_THRESHOLD <= abs(div) < EXTREME_DIVERGENCE_THRESHOLD
@@ -191,7 +198,7 @@ def decide(a: Analysis, bankroll, phase=1, mode=GATE5_MODE_SKIP) -> Decision:
             return Decision('gate5_skip', candidate=candidate, zone=zone)
         if mode == GATE5_MODE_FLIP and in_moderate:
             # พลิกได้เฉพาะเมื่อฝั่งตรงข้ามผ่าน Gate 1-4 ครบ
-            opposite = [s for s in a.valid_sides
+            opposite = [s for s in a.playable_sides
                         if s.name != best.name and s.name[:2] == best.name[:2]]
             if not opposite:
                 return Decision('gate5_flip_skip', candidate=candidate, zone=zone)

@@ -7,6 +7,10 @@ DB_TABLE = "gem5_predictions"
 
 SIDES = ('AH Home', 'AH Away', 'OU Over', 'OU Under')
 
+# ฝั่งที่ไม่ให้ลงแม้ผ่าน Gate: ข้อมูล 236 เคส ทีมเยือนในบอล niche ชนะ ~45%
+# และบิล AH Away ที่ Gate แนะนำชนะแค่ ~40%
+EXCLUDED_SIDES = ('AH Away',)
+
 # ── Gate 1-4 (บังคับ) ──
 GATE1_MAX_OVERROUND = 106.0  # ค่าน้ำเฉลี่ย AH/OU สูงสุด (%)
 GATE2_MIN_WINRATE = 0.55

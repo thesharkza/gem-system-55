@@ -4,7 +4,7 @@ import streamlit as st
 
 from .. import db
 from ..config import (
-    EXTREME_DIVERGENCE_THRESHOLD, MODERATE_DIVERGENCE_THRESHOLD, SIDES, TIER_COLORS,
+    EXCLUDED_SIDES, EXTREME_DIVERGENCE_THRESHOLD, MODERATE_DIVERGENCE_THRESHOLD, SIDES, TIER_COLORS,
 )
 from ..settlement import (
     CLEARED_RESULT, bet_result, has_goals, is_settled, result_updates, settle_record,
@@ -344,9 +344,8 @@ def _verdict(p, side):
             f'Win Rate {best["wr"]:.0f}% · ผ่าน {best["gates"]}/4 gates · @ {best["odds"]:.2f}'
             f'{note}</div></div>'
         )
-        # AH Away อยู่ท้ายเสมอ (home advantage เชิงโครงสร้าง)
-        others = sorted((s for s in qualified if s['side'] != side),
-                        key=lambda s: (s['side'] == 'AH Away', -s['wr']))
+        others = sorted((s for s in qualified if s['side'] not in (side, *EXCLUDED_SIDES)),
+                        key=lambda s: -s['wr'])
         if others:
             alts = " · ".join(f"{s['side']} ({s['wr']:.0f}%)" for s in others)
             verdict_html += (
@@ -355,13 +354,15 @@ def _verdict(p, side):
             )
     elif qualified:
         names = ", ".join(s['side'] for s in qualified)
+        reason = ("ระบบไม่เล่นฝั่งทีมเยือน" if all(s['side'] in EXCLUDED_SIDES for s in qualified)
+                  else "Gate 5 สั่งข้าม")
         verdict_html = (
             '<div style="background:#1e1505;border:1px solid #ff8c0055;'
             'border-left:4px solid #ff8c00;border-radius:8px;padding:12px 16px;margin-bottom:8px;">'
             '<div style="font-family:\'Exo 2\';font-weight:800;font-size:1.05rem;color:#ff8c00;">'
             '🛡️ ข้ามคู่นี้ — ตามคำตัดสินของ PRE-MATCH</div>'
             '<div style="font-family:\'Share Tech Mono\';font-size:0.78rem;color:#c8e6d4;margin-top:4px;">'
-            f'{names} ผ่าน Gate 1-4 แต่ PRE-MATCH ไม่ได้ให้ลง (Gate 5 สั่งข้าม)</div></div>'
+            f'{names} ผ่าน Gate 1-4 แต่ PRE-MATCH ไม่ได้ให้ลง ({reason})</div></div>'
         )
     else:
         top = max(scans, key=lambda s: (s['gates'], s['wr']))
