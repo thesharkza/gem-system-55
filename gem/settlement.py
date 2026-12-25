@@ -1,5 +1,5 @@
 """ตัดสินผลเดิมพันและคำนวณ PnL — แหล่งเดียวของกฎ AH/OU ทั้งระบบ"""
-from .signals import compute_best_side
+from .signals import bet_side
 from .utils import is_missing, nz
 
 VALID_RESULTS = ('home_win', 'draw', 'away_win')
@@ -65,8 +65,8 @@ def side_odds(p, side):
 
 
 def bet_result(p, side=None):
-    """คืน (pnl, outcome) ของบิล — ไม่ระบุ side จะใช้ Best Bet; (None, None) ถ้าไม่มีบิล/ผล"""
-    side = side or compute_best_side(p)
+    """คืน (pnl, outcome) ของบิล — ไม่ระบุ side จะใช้ฝั่งที่ PRE-MATCH ให้ลง; (None, None) ถ้าไม่มีบิล/ผล"""
+    side = side or bet_side(p)
     if side is None or not has_goals(p):
         return None, None
     win, loss = settle_record(p, side)

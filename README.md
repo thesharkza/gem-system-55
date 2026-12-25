@@ -29,7 +29,7 @@ SUPABASE_KEY = "..."
 | `gem/engine.py` | Dixon-Coles, Auto-Fit λ, P(cover) |
 | `gem/gates.py`, `gem/gate5.py` | Gate 1-4 + ขนาดเงิน, Gate 5 |
 | `gem/analysis.py` | `analyze()` → `decide()` → `to_record()` ของ 1 คู่ |
-| `gem/signals.py` | Best Bet จาก record, สัญญาณเสริม/COMBO |
+| `gem/signals.py` | ฝั่งที่ลงของแต่ละ record (ยึด PRE-MATCH), สัญญาณเสริม/COMBO |
 | `gem/settlement.py` | ตัดสินผล AH/OU และ PnL |
 | `gem/db.py` | อ่าน/เขียน Supabase (มี cache 60 วินาที) |
 | `gem/ui/` | หน้าจอ — 1 ไฟล์ต่อ 1 tab |

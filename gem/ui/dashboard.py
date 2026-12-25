@@ -7,19 +7,19 @@ import streamlit as st
 from .. import db
 from ..config import TIER_COLORS
 from ..settlement import bet_result, has_goals, is_settled, tally
-from ..signals import compute_best_side, stat_side
+from ..signals import bet_side, stat_side
 from ..utils import format_thai_time, is_missing, nz
 from .components import divider, html, label, text
 
 
 def render(records):
     label('◈ BETTING PERFORMANCE')
-    st.caption("ⓘ เฉพาะ predictions ที่ผ่าน Gate 1-4 (มี recommended_side) และ settle แล้ว")
+    st.caption("ⓘ เฉพาะคู่ที่ PRE-MATCH แนะนำให้ลง (ผ่าน Gate 1-5) และ settle แล้ว")
     _sync_pnl(records)
 
     # [(record, pnl)] ใหม่ → เก่า
     bets = [(p, bet_result(p)[0]) for p in records
-            if is_settled(p) and has_goals(p) and compute_best_side(p)]
+            if is_settled(p) and has_goals(p) and bet_side(p)]
     if not bets:
         st.info("ยังไม่มีบิลที่ผ่าน Gate ครบและ settle แล้ว — เริ่มที่ PRE-MATCH tab")
     else:
@@ -36,10 +36,8 @@ def render(records):
 
 
 def _sync_pnl(records):
-    """แก้ pnl/bet_outcome ใน DB ที่ค้างจากสูตรเก่า — เขียนเฉพาะแถวที่ค่าไม่ตรง"""
+    """แก้ pnl/bet_outcome ใน DB ที่ไม่ตรงกับคำตัดสินของ PRE-MATCH (รวมล้างของคู่ที่ไม่ได้ลง) — เขียนเฉพาะแถวที่ค่าไม่ตรง"""
     for p in records:
-        if compute_best_side(p) is None:
-            continue
         pnl, outcome = bet_result(p) if is_settled(p) else (None, None)
         old_pnl, old_outcome = nz(p.get('pnl'), None), nz(p.get('bet_outcome'), None)
         same_pnl = (pnl is None and old_pnl is None) or (
@@ -101,8 +99,7 @@ def _performance(bets):
             '<div style="font-family:\'Rajdhani\';font-size:0.74rem;color:#c8e6d4;line-height:1.5;">'
             'สัญญาณ regress ช่วงแรก แต่ตอนนี้ <b style="color:#00ff88;">นิ่งแล้วที่ ~59-62%</b> '
             '(ข้าม 3 รอบไม่ลดต่อ = edge จริง ไม่ใช่ noise)<br>'
-            '• Gate System: แก้แล้วโดยลด AH Away → ROI -11% กลับเป็น +3% '
-            '(ทีมเยือน niche เสียเปรียบเชิงโครงสร้าง ~45%)<br>'
+            '• ระวัง AH Away: ทีมเยือน niche เสียเปรียบเชิงโครงสร้าง (WR ~45%)<br>'
             '• สัญญาณที่ทนสุด: <b style="color:#00ff88;">AH Home + ค่าน้ำ O/U สูง</b> (~59%) '
             'และ AH Home conf≥4/5 (~62%)<br>'
             '→ ใช้ bet คงที่ 2% ต่อไป สัญญาณใกล้ผ่าน Bonferroni (p~0.03) เก็บถึง 300 เคสยืนยัน</div></div>'
@@ -163,7 +160,7 @@ def _group(bets, key):
 def _breakdowns(bets):
     label('◈ ผลตามประเภทเดิมพัน')
     html('<div style="display:flex;flex-direction:column;gap:8px;">'
-         + ''.join(_side_row(*g) for g in _group(bets, compute_best_side)) + '</div>')
+         + ''.join(_side_row(*g) for g in _group(bets, bet_side)) + '</div>')
     label('◈ ผลตามระดับลีก', 'margin-top:14px;')
     html('<div style="display:flex;flex-direction:column;gap:8px;">'
          + ''.join(_tier_row(*g) for g in _group(bets, lambda p: p.get('league_tier'))) + '</div>')
@@ -214,7 +211,7 @@ def _bet_log(bets):
                 '<div style="display:flex;justify-content:space-between;padding:6px 10px;'
                 'border-bottom:1px solid #1a2e3e;font-family:\'Rajdhani\';font-size:0.8rem;">'
                 f'<span style="color:#c8e6d4;">{t} · {text(str(p.get("match_name"))[:28])} '
-                f'<span style="color:#5a7a68;">({compute_best_side(p) or "-"} · {score_str})</span></span>'
+                f'<span style="color:#5a7a68;">({bet_side(p) or "-"} · {score_str})</span></span>'
                 f'<span style="color:{pc};font-family:\'Share Tech Mono\';">฿{pnl:+,.0f}</span></div>'
             )
 
@@ -232,8 +229,8 @@ def _daily_stats(records):
     gate_only = "Gate" in scope
 
     def side_of(p):
-        """Best Bet ถ้ามี; ไม่งั้นใช้ฝั่งที่ Stat เชียร์ (เฉพาะโหมดทุกคู่)"""
-        return compute_best_side(p) or (None if gate_only else stat_side(p))
+        """ฝั่งที่ PRE-MATCH ให้ลง ถ้ามี; ไม่งั้นใช้ฝั่งที่ Stat เชียร์ (เฉพาะโหมดทุกคู่)"""
+        return bet_side(p) or (None if gate_only else stat_side(p))
 
     by_day = {}
     for p in records:

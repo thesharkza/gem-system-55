@@ -152,6 +152,23 @@ def test_stale_pnl_is_repaired_once(app, db):
     assert db.calls.count('update') == 1
 
 
+def test_gate5_skipped_match_is_not_a_bet(app, db):
+    """บั๊กเดิม: LOG บอกให้ลงคู่ที่ Gate 5 สั่งข้าม และ DASHBOARD นับเป็นบิล ฿0"""
+    seed(db, 1)
+    a = analyze(make_match((3, 1, 1, 9, 4), (2, 1, 2, 4, 8)))
+    d = decide(a, 30000)
+    assert d.status == 'gate5_skip'
+    rec = to_record(a, d, 30000, 1)
+    db.add({**rec, **result_updates(rec, 0, 1), 'pnl': 0.0, 'bet_outcome': 'loss'})
+    ok(app.run())
+    app.radio(key='settled_time_filter').set_value('all')
+    ok(app.run())
+    page = ' '.join(m.value for m in app.markdown)
+    assert page.count('✅ ลงฝั่งนี้') == 1 and 'ข้ามคู่นี้ — ตามคำตัดสินของ PRE-MATCH' in page
+    assert 'จาก 1 บิล' in page
+    assert db.rows[1]['pnl'] is None and db.rows[1]['bet_outcome'] is None
+
+
 def test_equity_curve_runs_oldest_to_newest(app, db):
     seed(db, 3)  # เก่า → ใหม่: แพ้, ชนะ, แพ้
     ok(app.run())

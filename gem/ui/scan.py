@@ -2,7 +2,7 @@
 import streamlit as st
 
 from ..settlement import is_settled
-from ..signals import compute_best_side, compute_edge_signals, stat_side
+from ..signals import bet_side, compute_edge_signals, stat_side
 from ..utils import nz
 from .components import html, label, text
 
@@ -22,7 +22,7 @@ def render(records):
             has_ah = any(('AH HOME' in s['label'] or 'AH COMBO' in s['label']) for s in strong)
             has_ou = any('OU COMBO' in s['label'] for s in strong)
             is_double = has_ah and has_ou
-            combo_hits.append((p, strong, compute_best_side(p), is_double))
+            combo_hits.append((p, strong, bet_side(p), is_double))
 
     # เรียง Double Opportunity ขึ้นบนสุด
     combo_hits.sort(key=lambda x: not x[3])
@@ -85,11 +85,11 @@ def _recommendations(p, strong_sigs, best):
                 recs.append(('⚠️ AH Home (signal) ขัดกับ Gate',
                             f'Gate แนะนำ {best} — เชื่อ Gate ก่อน', 'ดู LOG'))
             else:
-                # ไม่มีฝั่งไหนผ่าน gate — signal เป็นข้อมูลเสริมล้วน
-                recs.append(('AH Home (signal เท่านั้น)', 'AH Home — ยังไม่ผ่าน Gate', '~57-61%'))
+                # PRE-MATCH ไม่ให้ลง — signal เป็นข้อมูลเสริมล้วน
+                recs.append(('AH Home (signal เท่านั้น)', 'AH Home — PRE-MATCH ไม่ได้ให้ลง', '~57-61%'))
         elif 'AH COMBO' in s['label']:
-            bs = best or stat_side(p)
-            recs.append(('AH ตาม Stat', bs, '~61%'))
+            title = 'AH ตาม Stat' if best else 'AH ตาม Stat (signal เท่านั้น)'
+            recs.append((title, best or stat_side(p), '~61%'))
         elif 'OU COMBO' in s['label']:
             recs.append(('Total Goals', 'OU Over (สูง)', '~58%'))
 

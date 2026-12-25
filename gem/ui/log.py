@@ -10,7 +10,7 @@ from ..settlement import (
     CLEARED_RESULT, bet_result, has_goals, is_settled, result_updates, settle_record,
     side_odds, tally,
 )
-from ..signals import compute_best_side, compute_edge_signals, side_scans, stat_side
+from ..signals import bet_side, compute_edge_signals, side_scans, stat_side
 from ..utils import format_thai_time, is_missing, nz, to_thai_time
 from .components import GREEN, MUTED, ORANGE, RED, YELLOW, divider, html, label, text
 
@@ -108,7 +108,7 @@ def _settled_section(settled):
 
 
 def _mini_stats(records):
-    w, l, push = tally(records, compute_best_side)
+    w, l, push = tally(records, bet_side)
     wr = w / (w + l) * 100 if w + l else 0
     html(
         '<div style="display:flex;gap:8px;margin-bottom:12px;">'
@@ -145,8 +145,7 @@ def _delete_all_button():
 
 # ── การ์ดของ 1 คู่ ─────────────────────────────────────────────────────
 def _card(p, settled):
-    # Best Bet คำนวณสดเสมอ เพราะ recommended_side ใน DB อาจมาจากโค้ดเวอร์ชันเก่า
-    side = compute_best_side(p)
+    side = bet_side(p)
     with st.expander(f"{format_thai_time(p.get('created_at'))} | {nz(p.get('match_name'), '-')}",
                      expanded=False):
         _overview(p, side, settled)
@@ -267,12 +266,12 @@ def _recommendation(p, side, settled):
 
     mismatch_html = ""
     db_side = nz(p.get('recommended_side'), None)
-    if side and db_side and db_side != side:
+    if db_side and not side:
         mismatch_html = (
             '<div style="background:#2a1a0d;border-radius:5px;padding:6px 10px;margin-top:6px;">'
             '<span style="font-family:\'Rajdhani\';font-size:0.72rem;color:#ff8c00;">'
-            f'⚠️ ข้อมูลเก่าใน DB เคยบันทึกเป็น <b>{db_side}</b> (จาก bug) '
-            f'— การ์ดนี้แสดงฝั่งที่ถูกต้อง <b>{side}</b> และคำนวณผล/PnL ใหม่แล้ว</span></div>'
+            f'⚠️ ข้อมูลเก่าบันทึกฝั่งเป็น <b>{db_side}</b> แต่ฝั่งนี้ไม่ผ่าน Gate 1-4 '
+            '— ไม่นับเป็นบิล</span></div>'
         )
 
     html(
@@ -316,7 +315,7 @@ def _gate_scanner(p, side):
 
 
 def _verdict(p, side):
-    """สรุปว่าฝั่งไหนน่าลงที่สุด (ใช้ฝั่งเดียวกับ compute_best_side)"""
+    """สรุปว่าฝั่งไหนน่าลงที่สุด (ยึดคำตัดสินของ PRE-MATCH)"""
     label('🏆 ข้อสรุป: ฝั่งไหนน่าลงที่สุด', 'font-size:0.65rem;')
     scans = side_scans(p)
     qualified = [s for s in scans if s['qualified']]
@@ -331,6 +330,10 @@ def _verdict(p, side):
         elif follows_stat and zone == 'EXTREME':
             note = ("<br><span style='color:#ff3b5c;'>🚨 Gate 5: Divergence สูงมาก "
                       "(ข้อมูลน้อย) — ระวัง</span>")
+        if side == 'AH Away':
+            note += ("<br><span style='color:#ff8c00;'>⚠️ AH Away: ข้อมูล 236 เคสชี้ว่า"
+                     "ทีมเยือนในบอล niche เสียเปรียบเชิงโครงสร้าง (WR ~45%) "
+                     "แม้ผ่าน Gate ก็ควรระวัง/ลดเงิน</span>")
         verdict_html = (
             '<div style="background:linear-gradient(135deg,#0a2a18,#0d1e2e);'
             'border:1px solid #00ff8855;border-left:4px solid #00ff88;border-radius:8px;'
@@ -351,15 +354,14 @@ def _verdict(p, side):
                 f'margin-bottom:8px;">ทางเลือกรอง: {alts}</div>'
             )
     elif qualified:
-        # เหลือแต่ AH Away → ข้ามเพราะเยือนไม่มี edge
+        names = ", ".join(s['side'] for s in qualified)
         verdict_html = (
             '<div style="background:#1e1505;border:1px solid #ff8c0055;'
             'border-left:4px solid #ff8c00;border-radius:8px;padding:12px 16px;margin-bottom:8px;">'
             '<div style="font-family:\'Exo 2\';font-weight:800;font-size:1.05rem;color:#ff8c00;">'
-            '🛡️ ข้ามคู่นี้ — เหลือแต่ AH Away</div>'
+            '🛡️ ข้ามคู่นี้ — ตามคำตัดสินของ PRE-MATCH</div>'
             '<div style="font-family:\'Share Tech Mono\';font-size:0.78rem;color:#c8e6d4;margin-top:4px;">'
-            'ฝั่งเดียวที่ผ่าน Gate คือ AH Away แต่ข้อมูล 236 เคส (4 รอบ) ชี้ว่า'
-            'ทีมเยือน niche เสียเปรียบเชิงโครงสร้าง (~45%) — ระบบจึงข้ามเพื่อเลี่ยงฝั่งที่ไม่มี edge</div></div>'
+            f'{names} ผ่าน Gate 1-4 แต่ PRE-MATCH ไม่ได้ให้ลง (Gate 5 สั่งข้าม)</div></div>'
         )
     else:
         top = max(scans, key=lambda s: (s['gates'], s['wr']))

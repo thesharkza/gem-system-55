@@ -1,4 +1,4 @@
-"""เลือก Best Bet จาก record และสัญญาณเสริม (ทดลอง)"""
+"""อ่านฝั่งที่ลงจาก record และสัญญาณเสริม (ทดลอง)"""
 from .config import (
     AH_HOME_ODDS_MAX, AH_HOME_OVERRIDE_SCORE, AWAY_FORM_EDGE_THRESHOLD, CONCEDED_EDGE_THRESHOLD,
     GATE2_MIN_WINRATE, OU_OVERROUND_EDGE_THRESHOLD, OVERROUND_EDGE_THRESHOLD, SIDES,
@@ -20,20 +20,15 @@ def side_scans(p):
     return scans
 
 
-def compute_best_side(p):
-    """คำนวณ Best Bet สดจาก gate scanner data (win_rate + gates_passed ของ 4 ฝั่ง)
-    แทนการพึ่ง recommended_side ใน DB ที่อาจผิดจากโค้ดเวอร์ชันเก่า (เช่น FLIP bug)
-    คืน side name ('AH Home'/'AH Away'/'OU Over'/'OU Under') หรือ None ถ้าไม่มีฝั่งผ่าน
+def bet_side(p):
+    """ฝั่งที่ PRE-MATCH ตัดสินให้ลง (ผ่าน Gate 1-4 และ Gate 5 แล้ว) — None ถ้าไม่ลง
 
-    ⚠️ AH Away ถูกลดความสำคัญ: ข้อมูล 236 เคส (ยืนยัน 4 รอบ) ชี้ว่าทีมเยือนในบอล
-    niche เสียเปรียบเชิงโครงสร้าง (AH Away เสมอ ~45% vs AH Home ~55%). Gate ที่เคย
-    แนะนำ AH Away ได้ WR แค่ 40% (ฉุด ROI). จึง:
-      - ถ้ามีฝั่งอื่น (Home/Over/Under) ที่ qualified → ใช้ฝั่งนั้นแทน AH Away เสมอ
-      - ถ้า AH Away เป็นฝั่งเดียวที่ qualified → คืน None (ข้ามคู่นั้น)"""
-    qualified = [s for s in side_scans(p) if s['qualified'] and s['side'] != 'AH Away']
-    if not qualified:
-        return None
-    return max(qualified, key=lambda s: s['wr'])['side']
+    ยึด recommended_side ที่บันทึกไว้ ยกเว้นแถวเก่าที่ฝั่งนั้นไม่ผ่าน Gate 1-4
+    (บั๊ก FLIP ในเวอร์ชันก่อน) ซึ่งไม่นับเป็นบิล
+    """
+    side = nz(p.get('recommended_side'), None)
+    passed = {s['side'] for s in side_scans(p) if s['qualified']}
+    return side if side in passed else None
 
 
 def ah_home_confidence(p):

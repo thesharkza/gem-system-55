@@ -6,7 +6,7 @@ from gem.engine import build_score_model, cover_probabilities, effective_win_rat
 from gem.gates import calc_bet_size
 from gem.odds import devig_2way, parse_line, parse_match_text, shin_devig, to_decimal
 from gem.settlement import bet_result, is_settled, result_updates, settle_ah_ou
-from gem.signals import compute_best_side
+from gem.signals import bet_side
 
 NAN = float('nan')
 
@@ -148,14 +148,16 @@ def record(**kw):
     return {**base, 'ah_line': 0.25, 'ou_line': 2.5, 'recommended_bet_size': 600, **kw}
 
 
-def test_best_side_never_picks_away():
-    away = dict(ah_away_win_rate=.65, ah_away_gates_passed=4)
-    assert compute_best_side(record(**away)) is None
-    assert compute_best_side(record(**away, ou_over_win_rate=.56, ou_over_gates_passed=4)) == 'OU Over'
+def test_bet_side_follows_prematch():
+    passed = dict(ah_home_win_rate=.6, ah_home_gates_passed=4, ah_away_win_rate=.57, ah_away_gates_passed=4)
+    assert bet_side(record(**passed, recommended_side='AH Away')) == 'AH Away'
+    assert bet_side(record(**passed, recommended_side=None)) is None   # Gate 5 สั่งข้าม
+    assert bet_side(record(**passed, recommended_side=NAN)) is None
+    assert bet_side(record(**passed, recommended_side='OU Over')) is None  # แถวเก่าที่ไม่ผ่าน gate
 
 
 def test_result_updates_include_pnl():
-    p = record(ah_home_win_rate=.6, ah_home_gates_passed=4, market_p_home=.5, stat_p_home=.6,
+    p = record(recommended_side='AH Home', ah_home_win_rate=.6, ah_home_gates_passed=4, market_p_home=.5, stat_p_home=.6,
                market_total=2.5, stat_total=3.4)
     u = result_updates(p, 1, 1)
     assert (u['actual_result'], u['actual_score'], u['bet_outcome'], u['pnl']) == ('draw', '1-1', 'half_loss', -300)
